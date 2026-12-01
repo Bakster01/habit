@@ -260,7 +260,6 @@
     questions.map(([question, choices, correct, explanation], exerciseId) =>
       [chapterId, question, choices, correct, explanation, exerciseId])
   );
-  const exerciseTypes = ["Понимание идеи", "Пример из книги", "Применение"];
   const groups = [
     { title: "Основные принципы", summary: "Системы, идентичность и цикл привычки", icon: "book", start: 0, end: 3 },
     { title: "Сделайте стимул очевидным", summary: "Замечайте сигналы и меняйте окружение", icon: "eye", start: 3, end: 7 },
@@ -408,10 +407,9 @@
 
     const [chapterId, question, choices, correct, explanation, exerciseId] = chapters[ids[cursor]];
     const [chapterTitle, page, examplePage] = chapterContent[chapterId];
-    el("chapter-label").textContent = "Глава " + (chapterId + 1) + " · " + chapterTitle;
+    el("chapter-label").textContent = "Глава " + (chapterId + 1);
     el("question-title").textContent = question;
-    el("question-source").textContent = exerciseTypes[exerciseId] + " · " +
-      (exerciseId === 1 ? "с. " + examplePage : "Глава начинается на с. " + page);
+    el("question-source").textContent = chapterTitle + " · с. " + (exerciseId === 1 ? examplePage : page);
     el("choices").replaceChildren();
     for (const [index, choice] of choices.entries()) {
       const label = document.createElement("label");
