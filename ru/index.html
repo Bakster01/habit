@@ -63,9 +63,8 @@
     .feedback{margin:16px 0 0;padding:11px 14px;border-left:3px solid #78916e;background:#eff3e9;border-radius:0 6px 6px 0}
     .feedback p{margin:3px 0 0}
     .topics{display:grid;gap:6px}
-    .topic{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;text-align:left;border:1px solid transparent;border-radius:10px;background:#f6f7eb;padding:8px 10px;width:100%;min-height:54px}
+    .topic{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:11px;text-align:left;border:1px solid transparent;border-radius:10px;background:#f6f7eb;padding:8px 10px;width:100%;min-height:54px}
     .topic[aria-pressed="true"]{border-color:#78896d;background:#fffef5}
-    .topic-icon{width:22px;height:22px;color:var(--green)}
     .topic strong{display:block;font:bold 1.12rem Georgia,serif}
     .topic small{display:block;color:var(--muted);font-size:.72rem}
     .count{white-space:nowrap;font-size:.8rem;font-variant-numeric:tabular-nums}
@@ -89,6 +88,7 @@
     </a>
     <nav aria-label="Основная навигация">
       <a class="language-link" href="../index.html">Языки</a>
+      <a href="#progress-title">Главы</a>
       <button id="learn-nav" type="button">Конспект</button>
       <button id="practice-nav" type="button" aria-current="page">Тест</button>
     </nav>
@@ -140,10 +140,10 @@
         <div class="learn-list" id="notes"></div>
       </section>
       <aside class="sidebar" aria-labelledby="progress-title">
-        <h2 id="progress-title">Прогресс по книге</h2>
+        <h2 id="progress-title">Главы книги</h2>
         <p id="book-count"></p>
+        <button id="review" class="action" type="button" disabled>Ошибки этой главы</button>
         <div class="topics" id="topics"></div>
-        <button id="review" class="action" type="button" disabled>Повторить ошибки</button>
         <p class="small" id="storage-status">Прогресс сохраняется в этом браузере.</p>
       </aside>
     </div>
@@ -268,22 +268,6 @@
   );
   // Saved progress uses array indices. Keep the original three IDs per chapter.
   const chapters = [...orderedQuestions.filter(q => q[5] < 3), ...orderedQuestions.filter(q => q[5] >= 3)];
-  const groups = [
-    { title: "Основные принципы", summary: "Системы, идентичность и цикл привычки", icon: "book", start: 0, end: 3 },
-    { title: "Сделайте стимул очевидным", summary: "Замечайте сигналы и меняйте окружение", icon: "eye", start: 3, end: 7 },
-    { title: "Сделайте привычку привлекательной", summary: "Учитывайте желание и влияние окружения", icon: "heart", start: 7, end: 10 },
-    { title: "Упростите действие", summary: "Уберите лишние шаги на пути к началу", icon: "bolt", start: 10, end: 14 },
-    { title: "Сделайте результат приятным", summary: "Закрепляйте полезные действия", icon: "gift", start: 14, end: 17 },
-    { title: "Дальнейшее развитие", summary: "Подбирайте нагрузку и анализируйте результат", icon: "target", start: 17, end: 20 }
-  ];
-  const iconPaths = {
-    book: '<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/>',
-    eye: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>',
-    heart: '<path d="M12 20s-9-5.5-9-11a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 5.5-9 11-9 11Z"/>',
-    bolt: '<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>',
-    gift: '<path d="M4 10h16v11H4zM2 6h20v4H2zM12 6v15m0-15c-1-5-7-5-6 0m6 0c1-5 7-5 6 0"/>',
-    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'
-  };
   const book = orderedQuestions.map(question => chapters.indexOf(question));
   const storageKey = "habit-practice-ru-v1";
   const el = id => document.getElementById(id);
@@ -296,7 +280,7 @@
   }
 
   function readProgress() {
-    const empty = { mastery: {}, session: makeSession("book", book) };
+    const empty = { mastery: {}, session: makeSession("chapter-0", chapterQuestionIds(0)) };
     try {
       const raw = localStorage.getItem(storageKey);
       if (!raw) return empty;
@@ -310,6 +294,20 @@
           session.cursor > session.ids.length ||
           session.answers.length < session.cursor ||
           session.answers.length > Math.min(session.cursor + 1, session.ids.length)) return empty;
+      if (session.kind === "book" || String(session.kind).startsWith("topic-")) {
+        const id = session.ids[session.cursor] ?? session.ids.at(-1);
+        const chapter = chapterOf(id);
+        const ids = chapterQuestionIds(chapter);
+        const savedAnswers = new Map(session.answers.map((answer, i) => [session.ids[i], answer]));
+        const current = makeSession("chapter-" + chapter, ids);
+        for (const question of ids) {
+          if (!savedAnswers.has(question)) break;
+          current.answers.push(savedAnswers.get(question));
+        }
+        current.cursor = Math.min(current.answers.length, session.cursor === session.ids.length ? ids.length : ids.indexOf(id));
+        current.answers.length = Math.min(current.answers.length, current.cursor + 1);
+        return { mastery, session: current };
+      }
       return { mastery, session };
     } catch (error) {
       if (error instanceof SyntaxError || error instanceof TypeError) return empty;
@@ -334,38 +332,35 @@
   }
 
   function mistakes() {
-    return book.filter(id => state.mastery[id] === "missed");
+    return chapterQuestionIds(activeChapter()).filter(id => state.mastery[id] === "missed");
   }
 
   function chapterQuestionIds(chapterId) {
     return book.filter(id => chapters[id][0] === chapterId);
   }
 
-  function groupIds(index) {
-    const { start, end } = groups[index];
-    return book.filter(id => chapters[id][0] >= start && chapters[id][0] < end);
+  function chapterOf(id) {
+    return chapters[id][0];
   }
 
-  function activeGroup() {
+  function activeChapter() {
     const { ids, cursor } = state.session;
-    const chapterId = chapters[ids[cursor] ?? ids.at(-1)][0];
-    return groups.findIndex(group => chapterId >= group.start && chapterId < group.end);
+    return chapterOf(ids[cursor] ?? ids.at(-1));
   }
 
   function makeSidebar() {
-    for (const [index, group] of groups.entries()) {
+    for (const [index, [title]] of chapterContent.entries()) {
       const button = document.createElement("button");
       button.className = "topic";
       button.type = "button";
-      button.innerHTML = '<svg class="topic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        iconPaths[group.icon] + '</svg><span><strong>' + group.title + '</strong><small>' +
-        group.summary + '</small></span><span class="count"></span>';
+      button.innerHTML = '<span><small>Глава ' + (index + 1) + '</small><strong>' +
+        title + '</strong></span><span class="count"></span>';
       button.addEventListener("click", () => {
-        if (state.session.kind === "topic-" + index && state.session.cursor < state.session.ids.length) {
+        if (state.session.kind === "chapter-" + index && state.session.cursor < state.session.ids.length) {
           showView("practice", true);
           return;
         }
-        startSession("topic-" + index, groupIds(index));
+        startSession("chapter-" + index, chapterQuestionIds(index));
       });
       el("topics").append(button);
     }
@@ -378,15 +373,15 @@
     el("book-count").textContent = "Освоено " + done + " из " + chapterContent.length + " глав. Решено " + book.filter(mastered).length + " из " + book.length + " заданий.";
 
     for (const [index, button] of [...el("topics").children].entries()) {
-      const ids = groupIds(index);
+      const ids = chapterQuestionIds(index);
       const doneInGroup = ids.filter(mastered).length;
       const count = button.querySelector(".count");
       count.textContent = doneInGroup + " / " + ids.length + " ›";
       count.setAttribute("aria-label", "Решено " + doneInGroup + " из " + ids.length + " заданий");
-      button.setAttribute("aria-pressed", String(view === "practice" && index === activeGroup()));
+      button.setAttribute("aria-pressed", String(view === "practice" && index === activeChapter()));
     }
     const missed = mistakes().length;
-    el("review").textContent = missed ? "Повторить ошибки (" + missed + ")" : "Повторить ошибки";
+    el("review").textContent = missed ? "Ошибки этой главы (" + missed + ")" : "Ошибки этой главы";
     el("review").disabled = missed === 0;
     el("storage-status").textContent = storageAvailable
       ? "Прогресс сохраняется в этом браузере."
@@ -525,7 +520,12 @@
   el("practice-nav").addEventListener("click", () => showView("practice", true));
   el("review").addEventListener("click", () => startSession("review", mistakes()));
   el("restart").addEventListener("click", () => startSession(state.session.kind, state.session.ids));
-  el("continue-book").addEventListener("click", () => startSession("book", book.filter(id => !mastered(id))));
+  el("continue-book").addEventListener("click", () => {
+    const next = book.find(id => chapterOf(id) > activeChapter() && !mastered(id)) ?? book.find(id => !mastered(id));
+    if (next === undefined) return;
+    const chapter = chapterOf(next);
+    startSession("chapter-" + chapter, chapterQuestionIds(chapter).filter(id => !mastered(id)));
+  });
   makeSidebar();
   makeNotes();
   showView("practice");
